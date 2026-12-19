@@ -147,7 +147,7 @@ namespace osu.Game.EzRealmSync.Tests
         }
 
         private static readonly System.Text.RegularExpressions.Regex PackageReferencePattern =
-            new(@"PackageReference[^>]*ez2lazer\.Game", System.Text.RegularExpressions.RegexOptions.Compiled);
+            new(@"PackageReference\s+Include\s*=\s*""ez2lazer\.Game""", System.Text.RegularExpressions.RegexOptions.Compiled);
 
         [Test]
         public void LoadRealmSnapshot_does_not_call_OpenForMutation()

@@ -22,7 +22,7 @@ namespace osu.Game.EzRealmSync.Tests
     public class DynamicBrowseParityTest
     {
         [Test]
-        public void Dynamic_browse_matches_typed_browse_on_a_realistic_ez_realm()
+        public void Dynamic_browse_matches_typed_browse_on_a_realistic_current_model_realm()
         {
             string root = RealisticEzRealmSeeder.NewRoot("browse-parity");
             int schema = RealmAccess.EzFileSchemaVersion;
@@ -30,9 +30,8 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string path = Path.Combine(root, "client.realm");
-                RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(path, schema);
                 RealisticEzRealmSeeder.SeedFromOfficialSample(path, schema);
-                RealisticEzRealmSeeder.WriteEzOnlyValues(path, schema);
 
                 var file = new RealmFileEntry { Id = "browse-parity", DisplayName = "client.realm", FilePath = path };
 

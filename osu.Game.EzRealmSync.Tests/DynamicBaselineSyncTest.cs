@@ -603,13 +603,13 @@ namespace osu.Game.EzRealmSync.Tests
 
             Assert.That(result.SkipReasons, Is.Empty, "夹具写入被跳过了，测试前提不成立。");
 
-            using var access = TypedRealmAccess.OpenForMutation(path, RealmAccess.EzFileSchemaVersion);
-
-            access.Write(realm =>
+            using var session = DynamicRealmSession.OpenDynamic(path, readOnly: false);
+            using (var transaction = session.Realm.BeginWrite())
             {
-                var score = realm.All<ScoreInfo>().Single(s => s.ID == ezModeScoreId);
-                score.ManiaHitMode = (int)EzEnumHitMode.O2Jam;
-            });
+                var score = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Score).AsEnumerable().Single(s => DynamicRealmAccess.Get<Guid>(s, "ID") == ezModeScoreId);
+                score.DynamicApi.Set("ManiaHitMode", (int)EzEnumJudgeMode.StableClassic);
+                transaction.Commit();
+            }
 
             RealmNativeLifetime.Flush();
         }
@@ -649,14 +649,16 @@ namespace osu.Game.EzRealmSync.Tests
                 bundle,
                 path);
 
-            using (var access = TypedRealmAccess.OpenForMutation(path, RealmAccess.EzFileSchemaVersion))
+            using (var session = DynamicRealmSession.OpenDynamic(path, readOnly: false))
             {
-                access.Write(realm =>
-                {
-                    var set = realm.All<BeatmapSetInfo>().Single(s => s.ID == setId);
-                    set.HostingKind = BeatmapSetHostingKind.External;
-                    set.ExternalContentRoot = @"D:\EzExternal\sync";
-                });
+                using var transaction = session.Realm.BeginWrite();
+
+                IRealmObjectBase set = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.BeatmapSet)
+                                                            .AsEnumerable()
+                                                            .Single(s => DynamicRealmAccess.Get<Guid>(s, "ID") == setId);
+                set.DynamicApi.Set("HostingKind", (int)BeatmapSetHostingKind.External);
+                set.DynamicApi.Set("ExternalContentRoot", @"D:\EzExternal\sync");
+                transaction.Commit();
             }
 
             RealmNativeLifetime.Flush();

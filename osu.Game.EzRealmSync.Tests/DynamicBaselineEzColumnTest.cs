@@ -160,12 +160,7 @@ namespace osu.Game.EzRealmSync.Tests
         /// <summary>用 bundled Ez 模型落一份当前 schema 的空库；这是「当前 Ez 客户端」写出的等价产物。</summary>
         private static void createCurrentEzRealm(string path, int schema)
         {
-            RealmNativeLifetime.CreateEmptyRealmFile(path, (ulong)schema);
-
-            using (var access = TypedRealmAccess.OpenForMutation(path, schema))
-                access.Run(_ => { });
-
-            RealmNativeLifetime.Flush();
+            RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
         }
 
         private static void applyFromSource(string sourcePath, string targetPath, IReadOnlyList<Guid> ids)
@@ -182,29 +177,38 @@ namespace osu.Game.EzRealmSync.Tests
             Assert.That(result.AppliedCount + result.SkippedCount, Is.GreaterThan(0), "写入既没落任何对象、也没报跳过。");
         }
 
-        /// <summary>用 typed 模型往 Ez 列写真实值——这些列在官方 schema 里不存在。</summary>
+        /// <summary>用 DynamicRealm 往 Ez 列写真实值——这些列在官方 schema 里不存在。</summary>
         private static void writeEzOnlyValues(string path, int schema)
         {
-            using var access = TypedRealmAccess.OpenForMutation(path, schema);
-            access.Write(realm =>
+            using var session = DynamicRealmSession.OpenDynamic(path, readOnly: false);
+            using (var transaction = session.Realm.BeginWrite())
             {
-                var set = realm.All<BeatmapSetInfo>().Single(s => s.ID == set_id);
-                set.ExternalContentRoot = external_root;
-                set.HostingKind = BeatmapSetHostingKind.External;
+                var set = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.BeatmapSet)
+                                            .AsEnumerable()
+                                            .Single(x => DynamicRealmAccess.Get<Guid>(x, "ID") == set_id);
+                set.DynamicApi.Set("ExternalContentRoot", external_root);
+                set.DynamicApi.Set("HostingKind", (int)BeatmapSetHostingKind.External);
 
-                var beatmap = realm.All<BeatmapInfo>().Single(b => b.ID == beatmap_id);
-                beatmap.XxyStarRating = xxy_sr;
-                beatmap.PerformancePoints = performance_points;
-                beatmap.HasVideo = true;
-                beatmap.HasStoryboard = false;
+                var beatmap = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Beatmap)
+                                                 .AsEnumerable()
+                                                 .Single(x => DynamicRealmAccess.Get<Guid>(x, "ID") == beatmap_id);
+                beatmap.DynamicApi.Set("XxyStarRating", xxy_sr);
+                beatmap.DynamicApi.Set("PerformancePoints", performance_points);
+                beatmap.DynamicApi.Set("HasVideo", true);
+                beatmap.DynamicApi.Set("HasStoryboard", false);
 
-                var score = realm.All<ScoreInfo>().Single(s => s.ID == score_id);
-                score.ManiaHitMode = mania_hit_mode;
-                score.ManiaHealthMode = mania_health_mode;
+                var score = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Score)
+                                                .AsEnumerable()
+                                                .Single(x => DynamicRealmAccess.Get<Guid>(x, "ID") == score_id);
+                score.DynamicApi.Set("ManiaHitMode", mania_hit_mode);
+                score.DynamicApi.Set("ManiaHealthMode", mania_health_mode);
 
-                var ruleset = realm.All<RulesetInfo>().Single(r => r.ShortName == "osu");
-                ruleset.LastAppliedXxySrVersion = last_applied_xxy_sr_version;
-            });
+                var ruleset = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Ruleset)
+                                                 .AsEnumerable()
+                                                 .Single(x => DynamicRealmAccess.GetString(x, "ShortName") == "osu");
+                ruleset.DynamicApi.Set("LastAppliedXxySrVersion", last_applied_xxy_sr_version);
+                transaction.Commit();
+            }
 
             RealmNativeLifetime.Flush();
         }

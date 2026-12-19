@@ -9,6 +9,7 @@ using osu.Game.EzRealmSync.Realm;
 using osu.Game.EzRealmSync.Realm.Dynamic;
 using osu.Game.EzRealmSync.Tests.TestInfrastructure;
 using osu.Game.Scoring;
+using Realms;
 
 namespace osu.Game.EzRealmSync.Tests
 {
@@ -26,7 +27,7 @@ namespace osu.Game.EzRealmSync.Tests
     public class DynamicExportFixParityTest
     {
         [Test]
-        public void Export_catalog_matches_typed_on_a_realistic_ez_realm()
+        public void Export_catalog_matches_typed_on_a_realistic_current_model_realm()
         {
             string root = RealisticEzRealmSeeder.NewRoot("export-catalog-parity");
             int schema = RealmAccess.EzFileSchemaVersion;
@@ -34,7 +35,7 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string path = Path.Combine(root, "client.realm");
-                RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(path, schema);
                 RealisticEzRealmSeeder.SeedFromOfficialSample(path, schema);
 
                 foreach (ExportDataKind kind in Enum.GetValues<ExportDataKind>())
@@ -59,7 +60,7 @@ namespace osu.Game.EzRealmSync.Tests
         }
 
         [Test]
-        public void Collection_file_expansion_matches_typed_on_a_realistic_ez_realm()
+        public void Collection_file_expansion_matches_typed_on_a_realistic_current_model_realm()
         {
             string root = RealisticEzRealmSeeder.NewRoot("collection-export-parity");
             int schema = RealmAccess.EzFileSchemaVersion;
@@ -67,7 +68,7 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string path = Path.Combine(root, "client.realm");
-                RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(path, schema);
                 RealisticEzRealmSeeder.SeedFromOfficialSample(path, schema);
 
                 List<Guid> collectionIds;
@@ -104,7 +105,7 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string path = Path.Combine(root, "client.realm");
-                RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(path, schema);
                 RealisticEzRealmSeeder.SeedFromOfficialSample(path, schema);
 
                 List<Guid> ids;
@@ -144,7 +145,7 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string path = Path.Combine(root, "client.realm");
-                RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(path, schema);
                 RealisticEzRealmSeeder.SeedFromOfficialSample(path, schema);
 
                 List<Guid> ids;
@@ -177,7 +178,7 @@ namespace osu.Game.EzRealmSync.Tests
 
         /// <summary>诊断条目（非法字符 / 缺失文件）动态版与 typed 版必须给出同一批。</summary>
         [Test]
-        public void Illegal_character_scan_matches_typed_on_a_realistic_ez_realm()
+        public void Illegal_character_scan_matches_typed_on_a_realistic_current_model_realm()
         {
             string root = RealisticEzRealmSeeder.NewRoot("fix-scan-parity");
             int schema = RealmAccess.EzFileSchemaVersion;
@@ -185,7 +186,7 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string path = Path.Combine(root, "client.realm");
-                RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(path, schema);
                 RealisticEzRealmSeeder.SeedFromOfficialSample(path, schema);
                 seedIllegalCharacters(path, schema);
 
@@ -226,7 +227,7 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string path = Path.Combine(root, "client.realm");
-                RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(path, schema);
                 RealisticEzRealmSeeder.SeedFromOfficialSample(path, schema);
                 seedIllegalCharacters(path, schema);
 
@@ -295,10 +296,13 @@ namespace osu.Game.EzRealmSync.Tests
                 Guid target;
                 string ezRootBefore;
 
-                using (var access = TypedRealmAccess.OpenForMutation(path, schema))
+                using (var session = DynamicRealmSession.OpenDynamic(path, readOnly: true))
                 {
-                    target = access.Run(realm => realm.All<BeatmapSetInfo>().AsEnumerable().First(s => !s.DeletePending).ID);
-                    ezRootBefore = access.Run(realm => realm.Find<BeatmapSetInfo>(target)!.ExternalContentRoot);
+                    IRealmObjectBase set = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.BeatmapSet)
+                                                              .AsEnumerable()
+                                                              .First(s => !DynamicRealmAccess.Get<bool>(s, "DeletePending"));
+                    target = DynamicRealmAccess.Get<Guid>(set, "ID");
+                    ezRootBefore = DynamicRealmAccess.GetString(set, "ExternalContentRoot");
                 }
 
                 var snapshots = new RealmSchemaSnapshotStore(Path.Combine(root, "snapshots"));
@@ -317,21 +321,12 @@ namespace osu.Game.EzRealmSync.Tests
                 RealmSchemaSnapshot after = snapshots.Capture(path).Snapshot;
                 RealmSchemaDriftGuard.EnsureUnchanged(before, after, path);
 
-                using (var access = TypedRealmAccess.OpenForMutation(path, schema))
+                using (var session = DynamicRealmSession.OpenDynamic(path, readOnly: true))
                 {
-                    // 值必须在 Run 里取出来：Run 返回后 realm 已关闭，拿着对象再读属性会抛 RealmClosedException。
-                    (bool Found, bool DeletePending, string? EzRoot) state = access.Run(realm =>
-                    {
-                        var set = realm.Find<BeatmapSetInfo>(target);
-
-                        return set == null
-                            ? (false, false, null)
-                            : (true, set.DeletePending, set.ExternalContentRoot);
-                    });
-
-                    Assert.That(state.Found, Is.True, "软删把整行删掉了，应该只置 DeletePending。");
-                    Assert.That(state.DeletePending, Is.True, "DeletePending 没有置上。");
-                    Assert.That(state.EzRoot, Is.EqualTo(ezRootBefore), "Ez 列在软删后变了。");
+                    IRealmObjectBase? set = DynamicRealmAccess.Find(session.Realm, OfficialBaselineSchema.BeatmapSet, target);
+                    Assert.That(set, Is.Not.Null, "软删把整行删掉了，应该只置 DeletePending。");
+                    Assert.That(DynamicRealmAccess.Get<bool>(set!, "DeletePending"), Is.True, "DeletePending 没有置上。");
+                    Assert.That(DynamicRealmAccess.GetString(set!, "ExternalContentRoot"), Is.EqualTo(ezRootBefore), "Ez 列在软删后变了。");
                 }
             }
             finally
@@ -355,7 +350,7 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string path = Path.Combine(root, "client.realm");
-                RealisticEzRealmSeeder.CreateCurrentEzRealm(path, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(path, schema);
                 RealisticEzRealmSeeder.SeedFromOfficialSample(path, schema);
 
                 (string Name, string Hash) existing;

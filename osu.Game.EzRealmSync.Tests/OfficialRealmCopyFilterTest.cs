@@ -119,12 +119,7 @@ namespace osu.Game.EzRealmSync.Tests
         /// </summary>
         private static void seedLibrary(string path)
         {
-            RealmNativeLifetime.CreateEmptyRealmFile(path, (ulong)RealmAccess.EzFileSchemaVersion);
-
-            using (var access = TypedRealmAccess.OpenForMutation(path, RealmAccess.EzFileSchemaVersion))
-                access.Run(_ => { });
-
-            RealmNativeLifetime.Flush();
+            RealisticEzRealmSeeder.CreateCurrentEzRealm(path, RealmAccess.EzFileSchemaVersion);
 
             var bundle = new RealmSyncApplyBundle
             {
@@ -159,20 +154,35 @@ namespace osu.Game.EzRealmSync.Tests
 
         private static void writeEzOnlyColumns(string path)
         {
-            using var access = TypedRealmAccess.OpenForMutation(path, RealmAccess.EzFileSchemaVersion);
-
-            access.Write(realm =>
+            using var session = DynamicRealmSession.OpenDynamic(path, readOnly: false);
+            using (var transaction = session.Realm.BeginWrite())
             {
-                var external = realm.All<BeatmapSetInfo>().Single(s => s.ID == external_set);
-                external.HostingKind = BeatmapSetHostingKind.External;
-                external.ExternalContentRoot = @"D:\EzExternal\filter";
+                var external = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.BeatmapSet)
+                                                  .AsEnumerable()
+                                                  .Single(s => DynamicRealmAccess.Get<Guid>(s, "ID") == external_set);
+                external.DynamicApi.Set("HostingKind", (int)BeatmapSetHostingKind.External);
+                external.DynamicApi.Set("ExternalContentRoot", @"D:\EzExternal\filter");
+                var deleted = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.BeatmapSet)
+                                                 .AsEnumerable()
+                                                 .Single(s => DynamicRealmAccess.Get<Guid>(s, "ID") == deleted_set);
+                DynamicRealmAccess.Set(deleted, OfficialBaselineSchema.BeatmapSet, "DeletePending", true);
 
-                realm.All<BeatmapSetInfo>().Single(s => s.ID == deleted_set).DeletePending = true;
+                var legacyMode = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Score)
+                                                    .AsEnumerable()
+                                                    .Single(s => DynamicRealmAccess.Get<Guid>(s, "ID") == legacy_mode_score);
+                legacyMode.DynamicApi.Set("ManiaHitMode", -1);
 
-                realm.All<ScoreInfo>().Single(s => s.ID == legacy_mode_score).ManiaHitMode = -1;
-                realm.All<ScoreInfo>().Single(s => s.ID == ez_hit_mode_score).ManiaHitMode = (int)EzEnumHitMode.O2Jam;
-                realm.All<ScoreInfo>().Single(s => s.ID == ez_health_mode_score).ManiaHealthMode = (int)EzEnumHealthMode.O2JamHard;
-            });
+                var ezHitMode = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Score)
+                                                 .AsEnumerable()
+                                                 .Single(s => DynamicRealmAccess.Get<Guid>(s, "ID") == ez_hit_mode_score);
+                ezHitMode.DynamicApi.Set("ManiaHitMode", (int)EzEnumJudgeMode.StableClassic);
+
+                var ezHealthMode = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Score)
+                                                     .AsEnumerable()
+                                                     .Single(s => DynamicRealmAccess.Get<Guid>(s, "ID") == ez_health_mode_score);
+                ezHealthMode.DynamicApi.Set("ManiaHealthMode", (int)EzEnumHealthMode.O2JamHard);
+                transaction.Commit();
+            }
 
             RealmNativeLifetime.Flush();
         }

@@ -27,7 +27,7 @@ namespace osu.Game.EzRealmSync.Tests
         private const int official_schema = 51;
 
         [Test]
-        public void Typed_and_dynamic_dumps_agree_on_a_realistic_ez_realm()
+        public void Typed_and_dynamic_dumps_agree_on_a_realistic_current_model_realm()
         {
             string root = newRoot("ez-parity");
             int schema = RealmAccess.EzFileSchemaVersion;
@@ -35,9 +35,8 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string targetPath = Path.Combine(root, "target.realm");
-                createCurrentEzRealm(targetPath, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(targetPath, schema);
                 seedFromOfficialSample(targetPath, schema);
-                writeEzOnlyValues(targetPath, schema);
 
                 var (typed, dynamic) = dumpBothWays(targetPath, schema);
 
@@ -61,7 +60,7 @@ namespace osu.Game.EzRealmSync.Tests
             try
             {
                 string seedPath = Path.Combine(root, "seed.realm");
-                createCurrentEzRealm(seedPath, schema);
+                RealisticEzRealmSeeder.CreateCurrentTypedRealm(seedPath, schema);
                 seedFromOfficialSample(seedPath, schema);
 
                 string typedPath = Path.Combine(root, "typed.realm");

@@ -8,6 +8,7 @@ using osu.Game.EzRealmSync.Realm;
 using osu.Game.EzRealmSync.Realm.Dynamic;
 using osu.Game.Scoring;
 using Realms;
+using Realms.Schema;
 
 namespace osu.Game.EzRealmSync.Tests.TestInfrastructure
 {
@@ -42,8 +43,8 @@ namespace osu.Game.EzRealmSync.Tests.TestInfrastructure
             }
         }
 
-        /// <summary>用 bundled Ez 模型落一份当前 schema 的空库；这是「当前 Ez 客户端」写出的等价产物。</summary>
-        public static void CreateCurrentEzRealm(string path, int schema)
+        /// <summary>用当前 NuGet 模型创建库，供与 typed 模型对照的测试使用。</summary>
+        public static void CreateCurrentTypedRealm(string path, int schema)
         {
             RealmNativeLifetime.CreateEmptyRealmFile(path, (ulong)schema);
 
@@ -51,6 +52,91 @@ namespace osu.Game.EzRealmSync.Tests.TestInfrastructure
                 access.Run(_ => { });
 
             RealmNativeLifetime.Flush();
+        }
+
+        /// <summary>用测试 schema 表示当前 Ez 库的扩展列和 Ez 专用表。</summary>
+        public static void CreateCurrentEzRealm(string path, int schema)
+        {
+            string templatePath = path + ".schema-template";
+
+            try
+            {
+                RealmNativeLifetime.CreateEmptyRealmFile(templatePath, (ulong)schema);
+
+                using (var access = TypedRealmAccess.OpenForMutation(templatePath, schema))
+                    access.Run(_ => { });
+
+                RealmNativeLifetime.Flush();
+
+                RealmSchemaSnapshot typedSchema;
+                using (var session = DynamicRealmSession.OpenDynamic(templatePath, readOnly: true))
+                    typedSchema = DynamicSchemaReader.Read(session);
+
+                RealmSchemaSnapshot ezSchema = addTestEzColumns(typedSchema);
+                using (DynamicRealmSession.OpenDynamicWithSchema(path, RealmSchemaDefinitionFactory.Create(ezSchema), (ulong)schema, readOnly: false))
+                {
+                }
+            }
+            finally
+            {
+                RealmNativeLifetime.DeleteRealmFiles(templatePath);
+            }
+
+            RealmNativeLifetime.Flush();
+        }
+
+        private static RealmSchemaSnapshot addTestEzColumns(RealmSchemaSnapshot source)
+        {
+            var additions = new Dictionary<string, RealmPropertySchema[]>
+            {
+                [OfficialBaselineSchema.BeatmapSet] =
+                [
+                    new RealmPropertySchema("ExternalContentRoot", PropertyType.String, string.Empty, null, false, IndexType.None),
+                    new RealmPropertySchema("HostingKind", PropertyType.Int, string.Empty, null, false, IndexType.None),
+                ],
+                [OfficialBaselineSchema.Beatmap] =
+                [
+                    new RealmPropertySchema("XxyStarRating", PropertyType.Double, string.Empty, null, false, IndexType.None),
+                    new RealmPropertySchema("PerformancePoints", PropertyType.Double, string.Empty, null, false, IndexType.None),
+                    new RealmPropertySchema("HasVideo", PropertyType.Bool, string.Empty, null, false, IndexType.None),
+                    new RealmPropertySchema("HasStoryboard", PropertyType.Bool, string.Empty, null, false, IndexType.None),
+                ],
+                [OfficialBaselineSchema.Score] =
+                [
+                    new RealmPropertySchema("ManiaHitMode", PropertyType.Int, string.Empty, null, false, IndexType.None),
+                    new RealmPropertySchema("ManiaHealthMode", PropertyType.Int, string.Empty, null, false, IndexType.None),
+                    new RealmPropertySchema("SessionAccuracyCutoffA", PropertyType.Double, string.Empty, null, false, IndexType.None),
+                ],
+                [OfficialBaselineSchema.Ruleset] =
+                [
+                    new RealmPropertySchema("LastAppliedXxySrVersion", PropertyType.Int, string.Empty, null, false, IndexType.None),
+                ],
+            };
+
+            var classes = source.Classes.Select(classSchema =>
+            {
+                if (!additions.TryGetValue(classSchema.Name, out RealmPropertySchema[]? classAdditions))
+                    return classSchema;
+
+                var properties = classSchema.Properties.ToList();
+                foreach (RealmPropertySchema property in classAdditions)
+                {
+                    if (!classSchema.HasProperty(property.Name))
+                        properties.Add(property);
+                }
+
+                return new RealmClassSchema(classSchema.Name, classSchema.IsEmbedded, properties);
+            }).ToList();
+
+            if (!classes.Any(classSchema => classSchema.Name == "EzDanEstimate"))
+            {
+                classes.Add(new RealmClassSchema(
+                    "EzDanEstimate",
+                    false,
+                    [new RealmPropertySchema("ID", PropertyType.Guid, string.Empty, null, true, IndexType.None)]));
+            }
+
+            return new RealmSchemaSnapshot(classes);
         }
 
         /// <summary>
@@ -199,41 +285,42 @@ namespace osu.Game.EzRealmSync.Tests.TestInfrastructure
         /// </summary>
         public static void WriteEzOnlyValues(string path, int schema)
         {
-            using var access = TypedRealmAccess.OpenForMutation(path, schema);
-
-            access.Write(realm =>
+            using var session = DynamicRealmSession.OpenDynamic(path, readOnly: false);
+            using (var transaction = session.Realm.BeginWrite())
             {
-                BeatmapSetInfo? externalSet = realm.All<BeatmapSetInfo>().FirstOrDefault();
+                IRealmObjectBase? externalSet = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.BeatmapSet).FirstOrDefault();
 
                 if (externalSet != null)
                 {
-                    externalSet.ExternalContentRoot = @"D:\EzExternal\parity";
-                    externalSet.HostingKindInt = (int)BeatmapSetHostingKind.External;
+                    externalSet.DynamicApi.Set("ExternalContentRoot", @"D:\EzExternal\parity");
+                    externalSet.DynamicApi.Set("HostingKind", (int)BeatmapSetHostingKind.External);
                 }
 
-                foreach (var beatmap in realm.All<BeatmapInfo>())
+                foreach (var beatmap in DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Beatmap))
                 {
-                    beatmap.XxyStarRating = 6.5;
-                    beatmap.PerformancePoints = 210;
+                    beatmap.DynamicApi.Set("XxyStarRating", 6.5);
+                    beatmap.DynamicApi.Set("PerformancePoints", 210d);
                 }
 
-                ScoreInfo? ezModeScore = realm.All<ScoreInfo>().FirstOrDefault();
-                ScoreInfo? ezModScore = realm.All<ScoreInfo>().ToList().Skip(1).FirstOrDefault();
+                IRealmObjectBase? ezModeScore = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Score).FirstOrDefault();
+                IRealmObjectBase? ezModScore = DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Score).AsEnumerable().Skip(1).FirstOrDefault();
 
-                foreach (var score in realm.All<ScoreInfo>())
+                foreach (var score in DynamicRealmAccess.All(session.Realm, OfficialBaselineSchema.Score))
                 {
-                    score.SessionAccuracyCutoffA = 0.25;
+                    DynamicRealmAccess.Set(score, OfficialBaselineSchema.Score, "SessionAccuracyCutoffA", 0.25);
 
-                    if (ezModeScore != null && score.ID == ezModeScore.ID)
+                    Guid scoreId = DynamicRealmAccess.Get<Guid>(score, "ID");
+                    if (ezModeScore != null && scoreId == DynamicRealmAccess.Get<Guid>(ezModeScore, "ID"))
                     {
-                        score.ManiaHitMode = (int)EzEnumHitMode.O2Jam;
-                        score.ManiaHealthMode = (int)EzEnumHealthMode.O2JamHard;
+                        score.DynamicApi.Set("ManiaHitMode", (int)EzEnumJudgeMode.StableClassic);
+                        score.DynamicApi.Set("ManiaHealthMode", (int)EzEnumHealthMode.O2JamHard);
                     }
 
-                    if (ezModScore != null && score.ID == ezModScore.ID)
-                        score.ModsJson = """[{"acronym":"NCl"}]""";
+                    if (ezModScore != null && scoreId == DynamicRealmAccess.Get<Guid>(ezModScore, "ID"))
+                        DynamicRealmAccess.Set(score, OfficialBaselineSchema.Score, "Mods", """[{"acronym":"NCl"}]""");
                 }
-            });
+                transaction.Commit();
+            }
 
             RealmNativeLifetime.Flush();
         }
