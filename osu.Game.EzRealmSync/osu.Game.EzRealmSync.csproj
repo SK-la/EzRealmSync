@@ -21,6 +21,10 @@
   <ItemGroup Condition="'$(UseLocalOsuLibs)' != 'true'">
     <PackageReference Include="ez2lazer.Framework"/>
     <PackageReference Include="Realm"/>
+    <PackageReference Update="ez2lazer.Game.Resources">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>none</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseLocalOsuLibs)' == 'true'">

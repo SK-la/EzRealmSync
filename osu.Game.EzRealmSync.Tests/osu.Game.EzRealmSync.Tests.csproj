@@ -14,6 +14,10 @@
       <Private>false</Private>
     </Reference>
     <PackageReference Include="Realm"/>
+    <PackageReference Update="ez2lazer.Game.Resources">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>none</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseLocalOsuLibs)' != 'true'">

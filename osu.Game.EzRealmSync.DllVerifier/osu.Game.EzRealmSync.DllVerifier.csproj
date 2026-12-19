@@ -14,5 +14,9 @@
     -->
     <PackageReference Include="NUnit" />
     <PackageReference Include="ppy.osu.Game" />
+    <PackageReference Update="ez2lazer.Game.Resources">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>none</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 </Project>

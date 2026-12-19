@@ -11,4 +11,10 @@
     <ProjectReference Include="..\osu.Game.EzRealmSync.Contracts\osu.Game.EzRealmSync.Contracts.csproj"/>
     <ProjectReference Include="..\osu.Game.EzRealmSync.OfficialSchema\osu.Game.EzRealmSync.OfficialSchema.csproj"/>
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Update="ez2lazer.Game.Resources">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>none</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
 </Project>

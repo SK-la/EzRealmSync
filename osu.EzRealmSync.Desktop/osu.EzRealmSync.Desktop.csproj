@@ -27,5 +27,9 @@
     <PackageReference Include="WPF-UI.Markdown"/>
     <PackageReference Include="WPF-UI.Tray"/>
     <PackageReference Include="WPF-UI.Violeta"/>
+    <PackageReference Update="ez2lazer.Game.Resources">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>none</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 </Project>
