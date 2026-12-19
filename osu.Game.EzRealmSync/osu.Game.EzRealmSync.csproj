@@ -1,30 +1,30 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup Label="Project">
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>osu.Game.EzRealmSync</RootNamespace>
     <Description>Ez Realm 动态读写与同步引擎；产品只依赖 ez2lazer.Framework，本地 lib/ 仅测试 typed 对照用（-p:UseLocalOsuLibs=true）。</Description>
     <CopyLocalLockFileAssemblies Condition="'$(UseLocalOsuLibs)' == 'true'">false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="osu.Game.EzRealmSync.Tests" />
+    <InternalsVisibleTo Include="osu.Game.EzRealmSync.Tests"/>
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\osu.Game.EzRealmSync.Contracts\osu.Game.EzRealmSync.Contracts.csproj" />
+    <ProjectReference Include="..\osu.Game.EzRealmSync.Contracts\osu.Game.EzRealmSync.Contracts.csproj"/>
   </ItemGroup>
 
   <ItemGroup>
     <!-- 官方 mod 名录：纯数据随包发布，产品进程不加载 osu.Game.dll（见 OfficialModCatalog）。 -->
-    <EmbeddedResource Include="Realm\OfficialModList.json" />
+    <EmbeddedResource Include="Realm\OfficialModList.json"/>
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseLocalOsuLibs)' != 'true'">
-    <PackageReference Include="ez2lazer.Framework" />
-    <PackageReference Include="Realm" />
+    <PackageReference Include="ez2lazer.Framework"/>
+    <PackageReference Include="Realm"/>
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseLocalOsuLibs)' == 'true'">
-    <PackageReference Include="NUnit" />
-    <PackageReference Include="Realm" />
+    <PackageReference Include="NUnit"/>
+    <PackageReference Include="Realm"/>
   </ItemGroup>
 </Project>
