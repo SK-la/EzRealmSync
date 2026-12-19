@@ -67,7 +67,7 @@ namespace osu.EzRealmSync.Desktop
         /// </summary>
         private void wireSettingsPopupComboBoxes()
         {
-            foreach (ComboBox combo in new[] { DatasetCombo, ErrorInjectionCombo })
+            foreach (System.Windows.Controls.ComboBox combo in new[] { DatasetCombo, ErrorInjectionCombo })
             {
                 combo.DropDownOpened += (_, _) =>
                 {
@@ -241,7 +241,7 @@ namespace osu.EzRealmSync.Desktop
             ErrorInjectionCombo.SelectedItem = findComboItem(ErrorInjectionCombo, vm.Presenter.MockService.Options.ErrorInjection);
         }
 
-        private static ComboBoxItem? findComboItem(ComboBox combo, object value)
+        private static ComboBoxItem? findComboItem(System.Windows.Controls.ComboBox combo, object value)
         {
             foreach (object? item in combo.Items)
             {
