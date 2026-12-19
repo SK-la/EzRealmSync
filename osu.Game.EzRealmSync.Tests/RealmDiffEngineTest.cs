@@ -63,6 +63,49 @@ namespace osu.Game.EzRealmSync.Tests
             Assert.That(result.SourceOnly[0].EntityKind, Is.EqualTo(EntityKind.Beatmap));
         }
 
+        [Test]
+        public void Compare_matches_entities_with_different_ids_by_content_hash()
+        {
+            var sourceId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+            var targetId = Guid.Parse("66666666-6666-6666-6666-666666666666");
+            var source = new RealmDiffSnapshot
+            {
+                Entities = new[] { entity(sourceId, EntityKind.Beatmap, "sha256-content", "Same", ruleset: "osu") },
+            };
+            var target = new RealmDiffSnapshot
+            {
+                Entities = new[] { entity(targetId, EntityKind.Beatmap, "sha256-content", "Same", ruleset: "osu") },
+            };
+
+            var result = RealmDiffEngine.Compare(source, target, Array.Empty<EntityKind>());
+
+            Assert.That(result.SourceOnly, Is.Empty);
+            Assert.That(result.TargetOnly, Is.Empty);
+            Assert.That(result.Conflicted, Is.Empty);
+        }
+
+        [Test]
+        public void Compare_reports_conflict_for_hash_matched_entities_with_different_content_metadata()
+        {
+            var sourceId = Guid.Parse("77777777-7777-7777-7777-777777777777");
+            var targetId = Guid.Parse("88888888-8888-8888-8888-888888888888");
+            var source = new RealmDiffSnapshot
+            {
+                Entities = new[] { entity(sourceId, EntityKind.Beatmap, "sha256-content", "Same", ruleset: "osu") },
+            };
+            var target = new RealmDiffSnapshot
+            {
+                Entities = new[] { entity(targetId, EntityKind.Beatmap, "sha256-content", "Same", ruleset: "mania") },
+            };
+
+            var result = RealmDiffEngine.Compare(source, target, Array.Empty<EntityKind>());
+
+            Assert.That(result.SourceOnly, Is.Empty);
+            Assert.That(result.TargetOnly, Is.Empty);
+            Assert.That(result.Conflicted, Has.Count.EqualTo(1));
+            Assert.That(result.Conflicted[0].Id, Is.EqualTo(targetId));
+        }
+
         private static RealmDiffEntity entity(Guid id, EntityKind kind, string hash, string title, string ruleset = "") => new RealmDiffEntity
         {
             Id = id,

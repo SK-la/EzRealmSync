@@ -6,6 +6,8 @@ namespace osu.Game.EzRealmSync.Mock
 {
     public sealed partial class MockEzRealmSyncService : IRealmFixService, IRealmExportService
     {
+        public Task<RealmCompactResult> CompactRealmAsync(string realmId, string? backupDirectory = null, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new RealmCompactResult());
         private readonly Dictionary<string, List<RealmFixIssue>> fixIssuesByRealm = new Dictionary<string, List<RealmFixIssue>>();
         private readonly Dictionary<(string realmId, ExportDataKind kind), RealmExportCatalog> exportCatalogs = new Dictionary<(string realmId, ExportDataKind kind), RealmExportCatalog>();
 

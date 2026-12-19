@@ -7,6 +7,42 @@ namespace osu.Game.EzRealmSync.Realm
 {
     public sealed partial class RealmRealmDataService
     {
+        public Task<RealmCompactResult> CompactRealmAsync(string realmId, string? backupDirectory = null, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            Task.Run(() => compactRealmCore(realmId, backupDirectory, progress, cancellationToken), cancellationToken);
+
+        private RealmCompactResult compactRealmCore(string realmId, string? backupDirectory, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
+        {
+            if (!registry.TryGet(realmId, out var file))
+                throw new InvalidOperationException($"未找到 Realm 文件：{realmId}");
+            string? guardError = Task.Run(() => RealmProcessGuard.ComprehensiveCheckAsync(file.FilePath), cancellationToken).GetAwaiter().GetResult();
+            if (guardError != null)
+                throw new RealmUserOperationException(RealmUserErrorKind.FileInUse, guardError);
+            cancellationToken.ThrowIfCancellationRequested();
+            long before = new FileInfo(file.FilePath).Length;
+            string? backup = null;
+            if (!string.IsNullOrWhiteSpace(backupDirectory))
+                backup = RealmFileBackup.CreateTimestampedCopy(file.FilePath, backupDirectory);
+            progress?.Report(new ScanProgress { Progress = 0.2, Message = "正在压缩 Realm…" });
+            using (var session = RealmAccessGateway.OpenDynamicForWrite(file.FilePath, out _))
+            {
+                // 仅提交空事务，确保所有挂起删除都已落盘后再 compact。
+                using var transaction = session.Realm.BeginWrite();
+                transaction.Commit();
+            }
+            var config = new Realms.RealmConfiguration(Path.GetFullPath(file.FilePath))
+            {
+                IsDynamic = true,
+                IsReadOnly = false,
+                Schema = Array.Empty<Type>(),
+                FallbackPipePath = EzRealmSyncDataPaths.RealmPipeDirectory,
+            };
+            Realms.Realm.Compact(config);
+            long after = new FileInfo(file.FilePath).Length;
+            invalidateAfterMutatingRealm(realmId, file.FilePath);
+            progress?.Report(new ScanProgress { Progress = 1, Message = "Realm 压缩完成" });
+            return new RealmCompactResult { BackupPath = backup, BytesBefore = before, BytesAfter = after };
+        }
+
         private readonly Dictionary<string, List<RealmFixIssue>> fixIssuesByRealm = new Dictionary<string, List<RealmFixIssue>>();
         private readonly Dictionary<(string realmId, ExportDataKind kind), RealmExportCatalog> exportCatalogs = new Dictionary<(string realmId, ExportDataKind kind), RealmExportCatalog>();
 

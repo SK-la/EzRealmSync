@@ -114,6 +114,7 @@ namespace osu.EzRealmSync.Desktop.ViewModels
             ScanFixIssuesCommand = createAsyncCommand(() => presenter.ScanFixIssuesAsync(), () => !IsBusy && CanUseFixAndExport);
             ApplyFixSelectedCommand = createAsyncCommand(() => presenter.ApplySelectedFixesAsync(), () => !IsBusy && CanUseFixAndExport);
             ApplyAllFixesCommand = createAsyncCommand(() => presenter.ApplyAllFixesAsync(), () => !IsBusy && CanUseFixAndExport);
+            CompactFixRealmCommand = createAsyncCommand(() => presenter.CompactFixRealmAsync(), () => !IsBusy && CanUseFixAndExport);
             ConvertFixRealmOfficialCommand = createAsyncCommand(
                 () => presenter.ConvertSelectedFixRealmToOfficialAsync(),
                 () => !IsBusy && CanUseFixAndExport && CanUseFixConvertPrimary);
@@ -334,6 +335,7 @@ namespace osu.EzRealmSync.Desktop.ViewModels
         public ICommand ScanFixIssuesCommand { get; }
         public ICommand ApplyFixSelectedCommand { get; }
         public ICommand ApplyAllFixesCommand { get; }
+        public ICommand CompactFixRealmCommand { get; }
         public ICommand ConvertFixRealmOfficialCommand { get; }
         public ICommand ToggleFixSelectAllCommand { get; }
         public ICommand LoadExportCatalogCommand { get; }

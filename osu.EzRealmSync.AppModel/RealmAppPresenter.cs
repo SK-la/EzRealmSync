@@ -1088,6 +1088,20 @@ namespace osu.EzRealmSync.AppModel
 
         public async Task ApplyAllFixesAsync() => await applyFixesAsync(FixIssues.Select(i => i.Id).ToList()).ConfigureAwait(false);
 
+        public async Task CompactFixRealmAsync()
+        {
+            var file = getRealmFile(FixRealmId.Value);
+            if (file == null) return;
+            try
+            {
+                setBusy(true);
+                var result = await fixService.CompactRealmAsync(file.Id, EzRealmSyncDefaults.DefaultBackupDirectory, null).ConfigureAwait(false);
+                runOnUi(() => StatusMessage.Value = $"Realm 压缩完成：{result.BytesBefore:N0} → {result.BytesAfter:N0} 字节");
+            }
+            catch (Exception ex) { reportError("压缩 Realm", ex); }
+            finally { setBusy(false); }
+        }
+
         public async Task ConvertSelectedFixRealmToOfficialAsync()
         {
             var file = getRealmFile(FixRealmId.Value);

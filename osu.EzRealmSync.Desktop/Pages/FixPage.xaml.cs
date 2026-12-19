@@ -76,6 +76,7 @@ namespace osu.EzRealmSync.Desktop.Pages
             FixAllButton.IsEnabled = enabled;
             SelectAllButton.IsEnabled = enabled;
             ConvertOfficialButton.IsEnabled = enabled && vm!.CanUseFixConvertPrimary;
+            CompactButton.IsEnabled = enabled;
             RealmSelectCombo.IsEnabled = enabled;
             ReplacementBox.IsEnabled = enabled;
         }
@@ -99,6 +100,7 @@ namespace osu.EzRealmSync.Desktop.Pages
             FixSelectedButton.Content = Loc.Get("FixApplySelected");
             FixAllButton.Content = Loc.Get("FixApplyAll");
             SelectAllButton.Content = Loc.Get("SelectAll");
+            CompactButton.Content = "压缩 Realm";
             refreshConvertButtons();
         }
 
@@ -177,5 +179,6 @@ namespace osu.EzRealmSync.Desktop.Pages
         private void SelectAll_OnClick(object sender, RoutedEventArgs e) => vm?.ToggleFixSelectAllCommand.Execute(null);
 
         private void ConvertOfficial_OnClick(object sender, RoutedEventArgs e) => vm?.ConvertFixRealmOfficialCommand.Execute(null);
+        private void Compact_OnClick(object sender, RoutedEventArgs e) => vm?.CompactFixRealmCommand.Execute(null);
     }
 }

@@ -8,6 +8,13 @@ namespace osu.Game.EzRealmSync.Models
         OrphanFile,
     }
 
+    public sealed class RealmCompactResult
+    {
+        public string? BackupPath { get; init; }
+        public long BytesBefore { get; init; }
+        public long BytesAfter { get; init; }
+    }
+
     public sealed class RealmFixIssue
     {
         public Guid Id { get; init; }
