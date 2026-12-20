@@ -344,7 +344,8 @@ namespace osu.EzRealmSync.Desktop.ViewModels
         public ICommand ToggleExportSelectAllCommand { get; }
         public ICommand BrowseExportDirectoryCommand { get; }
 
-        public IEnumerable<EntityKindFilter> EntityFilters { get; } = Enum.GetValues<EntityKindFilter>();
+        public IEnumerable<EntityKindFilter> EntityFilters { get; } = Enum.GetValues<EntityKindFilter>()
+            .Where(filter => filter != EntityKindFilter.BeatmapSet);
         public IEnumerable<RealmSetOperation> SetOperations { get; } = Enum.GetValues<RealmSetOperation>();
         public IEnumerable<RealmSyncAction> SyncActions { get; } = Enum.GetValues<RealmSyncAction>();
 

@@ -85,6 +85,39 @@ namespace osu.Game.EzRealmSync.Tests
         }
 
         [Test]
+        public void Compare_all_ignores_parent_set_hash_and_matches_overlapping_difficulties()
+        {
+            var sourceDiffId = Guid.Parse("99999999-9999-9999-9999-999999999991");
+            var targetDiffId = Guid.Parse("99999999-9999-9999-9999-999999999992");
+            var extraDiffId = Guid.Parse("99999999-9999-9999-9999-999999999993");
+
+            var source = new RealmDiffSnapshot
+            {
+                Entities = new[]
+                {
+                    entity(setA, EntityKind.BeatmapSet, "set-hash-before-removal", "Set"),
+                    entity(sourceDiffId, EntityKind.Beatmap, "same-difficulty-content", "Normal", ruleset: "osu"),
+                    entity(extraDiffId, EntityKind.Beatmap, "source-only-difficulty", "Hard", ruleset: "osu"),
+                },
+            };
+            var target = new RealmDiffSnapshot
+            {
+                Entities = new[]
+                {
+                    entity(setB, EntityKind.BeatmapSet, "set-hash-after-removal", "Set"),
+                    entity(targetDiffId, EntityKind.Beatmap, "same-difficulty-content", "Normal", ruleset: "osu"),
+                },
+            };
+
+            var kinds = RealmSetCompareHelper.ToEntityKinds(EntityKindFilter.All);
+            var result = RealmDiffEngine.Compare(source, target, kinds);
+
+            Assert.That(result.SourceOnly.Select(i => i.Id), Is.EqualTo(new[] { extraDiffId }));
+            Assert.That(result.TargetOnly, Is.Empty);
+            Assert.That(result.Conflicted, Is.Empty);
+        }
+
+        [Test]
         public void Compare_reports_conflict_for_hash_matched_entities_with_different_content_metadata()
         {
             var sourceId = Guid.Parse("77777777-7777-7777-7777-777777777777");

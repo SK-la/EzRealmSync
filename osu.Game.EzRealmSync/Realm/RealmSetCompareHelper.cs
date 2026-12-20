@@ -26,12 +26,16 @@ namespace osu.Game.EzRealmSync.Realm
 
         public static IReadOnlyList<EntityKind> ToEntityKinds(EntityKindFilter filter) => filter switch
         {
-            EntityKindFilter.BeatmapSet => new[] { EntityKind.BeatmapSet },
+            // A beatmap set hash summarizes its children. Comparing it separately makes a
+            // removed difficulty look like an entirely different set even when the remaining
+            // difficulties still have matching content hashes. Treat the legacy set filter as
+            // a difficulty comparison and never include BeatmapSet rows in sync diffs.
+            EntityKindFilter.BeatmapSet => new[] { EntityKind.Beatmap },
             EntityKindFilter.Beatmap => new[] { EntityKind.Beatmap },
             EntityKindFilter.Score => new[] { EntityKind.Score },
             EntityKindFilter.BeatmapCollection => new[] { EntityKind.BeatmapCollection },
             EntityKindFilter.Skin => new[] { EntityKind.Skin },
-            _ => new[] { EntityKind.BeatmapSet, EntityKind.Beatmap, EntityKind.BeatmapCollection, EntityKind.Skin },
+            _ => new[] { EntityKind.Beatmap, EntityKind.BeatmapCollection, EntityKind.Skin },
         };
     }
 }
