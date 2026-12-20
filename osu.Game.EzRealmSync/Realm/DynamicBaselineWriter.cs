@@ -188,6 +188,7 @@ namespace osu.Game.EzRealmSync.Realm
             DynamicRealmAccess.Set(set, OfficialBaselineSchema.BeatmapSet, "DeletePending", false);
             DynamicRealmAccess.Set(set, OfficialBaselineSchema.BeatmapSet, "Hash", dto.Hash);
             DynamicRealmAccess.Set(set, OfficialBaselineSchema.BeatmapSet, "Protected", dto.Protected);
+            DynamicRealmAccess.Set(set, OfficialBaselineSchema.BeatmapSet, "OnlineOffset", dto.OnlineOffset);
             restoreEzOnlyValues(ezColumns, OfficialBaselineSchema.BeatmapSet, set, setEzValues);
 
             linkFiles(session, set, dto.Files);

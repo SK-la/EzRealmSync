@@ -312,6 +312,7 @@ namespace osu.Game.EzRealmSync.Realm
                 DeletePending = false,
                 Hash = DynamicRealmAccess.GetString(set, "Hash"),
                 Protected = DynamicRealmAccess.Get<bool>(set, "Protected"),
+                OnlineOffset = DynamicRealmAccess.Get<int>(set, "OnlineOffset"),
                 // HostingKind 是 Ez 扩展列；官方来源没有这列，即 Internal。
                 ExternallyHosted = DynamicRealmAccess.HasProperty(set, "HostingKind") && DynamicRealmAccess.Get<int>(set, "HostingKind") == 1,
             };

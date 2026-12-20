@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using osu.Game.EzRealmSync.Contracts;
 using osu.Game.EzRealmSync.OfficialSchema.V51;
+using Realms;
 using RealmInstance = Realms.Realm;
 
 namespace osu.Game.EzRealmSync.OfficialSchema
@@ -27,7 +28,7 @@ namespace osu.Game.EzRealmSync.OfficialSchema
                         DisplayName = job.DisplayName,
                         Classes = new List<RealmBrowseClassGroupDto>
                         {
-                            readBeatmapSets(realm),
+                            readBeatmapSets(realm, job.PinnedDiskSchemaVersion),
                             readBeatmaps(realm),
                             readMetadata(realm),
                             readScores(realm),
@@ -49,22 +50,43 @@ namespace osu.Game.EzRealmSync.OfficialSchema
             }
         }
 
-        private static RealmBrowseClassGroupDto readBeatmapSets(RealmInstance realm) => new RealmBrowseClassGroupDto
+        private static RealmBrowseClassGroupDto readBeatmapSets(RealmInstance realm, int schemaVersion)
         {
-            Class = "BeatmapSet",
-            Columns = columns(
+            var columns = new List<RealmBrowseColumnDto>
+            {
                 col("Hash", "Hash", "string"),
                 col("OnlineID", "Online ID", "int"),
                 col("DateAdded", "Date added", "date"),
-                col("Status", "Status", "enum")),
-            Rows = realm.All<BeatmapSetInfo>().AsEnumerable().Where(s => !s.DeletePending).Select(s => row(s.ID, new Dictionary<string, string>
+                col("Status", "Status", "enum"),
+            };
+
+            if (schemaVersion >= 53)
+                columns.Add(col("OnlineOffset", "Online offset", "int"));
+
+            return new RealmBrowseClassGroupDto
             {
-                ["Hash"] = s.Hash,
-                ["OnlineID"] = s.OnlineID.ToString(),
-                ["DateAdded"] = s.DateAdded.ToString("g"),
-                ["Status"] = s.StatusInt.ToString(),
-            })).ToList(),
-        };
+                Class = "BeatmapSet",
+                Columns = columns,
+                Rows = realm.DynamicApi.All("BeatmapSet").AsEnumerable()
+                    .Where(set => !get<bool>(set, "DeletePending"))
+                    .Select(set =>
+                    {
+                        var cells = new Dictionary<string, string>
+                        {
+                            ["Hash"] = get<string>(set, "Hash") ?? string.Empty,
+                            ["OnlineID"] = get<int>(set, "OnlineID").ToString(),
+                            ["DateAdded"] = get<DateTimeOffset>(set, "DateAdded").ToString("g"),
+                            ["Status"] = get<int>(set, "Status").ToString(),
+                        };
+
+                        if (schemaVersion >= 53)
+                            cells["OnlineOffset"] = get<int>(set, "OnlineOffset").ToString();
+
+                        return row(get<Guid>(set, "ID"), cells);
+                    })
+                    .ToList(),
+            };
+        }
 
         private static RealmBrowseClassGroupDto readBeatmaps(RealmInstance realm) => new RealmBrowseClassGroupDto
         {
@@ -74,15 +96,26 @@ namespace osu.Game.EzRealmSync.OfficialSchema
                 col("StarRating", "Stars", "double"),
                 col("Ruleset", "Ruleset", "object"),
                 col("BeatmapSet", "BeatmapSet", "object")),
-            Rows = realm.All<BeatmapInfo>().AsEnumerable()
-                .Where(b => !b.Hidden && b.BeatmapSet != null && !b.BeatmapSet.DeletePending)
-                .Select(b => row(b.ID, new Dictionary<string, string>
+            Rows = realm.DynamicApi.All("Beatmap").AsEnumerable()
+                .Where(beatmap =>
                 {
-                    ["Hash"] = b.Hash,
-                    ["StarRating"] = b.StarRating.ToString("F2"),
-                    ["Ruleset"] = b.Ruleset.ShortName,
-                    ["BeatmapSet"] = b.BeatmapSet?.Hash ?? string.Empty,
-                })).ToList(),
+                    IRealmObjectBase? set = get<IRealmObjectBase>(beatmap, "BeatmapSet");
+                    return !get<bool>(beatmap, "Hidden") && set != null && !get<bool>(set, "DeletePending");
+                })
+                .Select(beatmap =>
+                {
+                    IRealmObjectBase? ruleset = get<IRealmObjectBase>(beatmap, "Ruleset");
+                    IRealmObjectBase? set = get<IRealmObjectBase>(beatmap, "BeatmapSet");
+
+                    return row(get<Guid>(beatmap, "ID"), new Dictionary<string, string>
+                    {
+                        ["Hash"] = get<string>(beatmap, "Hash") ?? string.Empty,
+                        ["StarRating"] = get<double>(beatmap, "StarRating").ToString("F2"),
+                        ["Ruleset"] = ruleset == null ? string.Empty : get<string>(ruleset, "ShortName") ?? string.Empty,
+                        ["BeatmapSet"] = set == null ? string.Empty : get<string>(set, "Hash") ?? string.Empty,
+                    });
+                })
+                .ToList(),
         };
 
         private static RealmBrowseClassGroupDto readMetadata(RealmInstance realm)
@@ -90,20 +123,25 @@ namespace osu.Game.EzRealmSync.OfficialSchema
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var rows = new List<RealmBrowseRowDto>();
 
-            foreach (var beatmap in realm.All<BeatmapInfo>().AsEnumerable().Where(b => !b.Hidden))
+            foreach (var beatmap in realm.DynamicApi.All("Beatmap").AsEnumerable().Where(b => !get<bool>(b, "Hidden")))
             {
-                var metadata = beatmap.Metadata;
-                string key = $"{metadata.Title}\0{metadata.Artist}";
+                IRealmObjectBase? metadata = get<IRealmObjectBase>(beatmap, "Metadata");
+                if (metadata == null)
+                    continue;
+
+                string title = get<string>(metadata, "Title") ?? string.Empty;
+                string artist = get<string>(metadata, "Artist") ?? string.Empty;
+                string key = $"{title}\0{artist}";
 
                 if (!seen.Add(key))
                     continue;
 
                 rows.Add(row(GuidFromHash(key), new Dictionary<string, string>
                 {
-                    ["Title"] = metadata.Title,
-                    ["Artist"] = metadata.Artist,
-                    ["Source"] = metadata.Source,
-                    ["Tags"] = metadata.Tags,
+                    ["Title"] = title,
+                    ["Artist"] = artist,
+                    ["Source"] = get<string>(metadata, "Source") ?? string.Empty,
+                    ["Tags"] = get<string>(metadata, "Tags") ?? string.Empty,
                 }));
             }
 
@@ -128,14 +166,18 @@ namespace osu.Game.EzRealmSync.OfficialSchema
                 col("Accuracy", "Accuracy", "double"),
                 col("Ruleset", "Ruleset", "object"),
                 col("Beatmap", "Beatmap", "object")),
-            Rows = realm.All<ScoreInfo>().AsEnumerable().Where(s => !s.DeletePending).Select(s => row(s.ID, new Dictionary<string, string>
+            Rows = realm.All<ScoreInfo>().AsEnumerable().Where(s => !s.DeletePending).Select(s =>
             {
-                ["Date"] = s.Date.ToString("g"),
-                ["TotalScore"] = s.TotalScore.ToString("N0"),
-                ["Accuracy"] = s.Accuracy.ToString("P2"),
-                ["Ruleset"] = s.Ruleset.ShortName,
-                ["Beatmap"] = s.BeatmapInfo?.Hash ?? s.BeatmapHash,
-            })).ToList(),
+                IRealmObjectBase? beatmap = get<IRealmObjectBase>(s, "BeatmapInfo");
+                return row(s.ID, new Dictionary<string, string>
+                {
+                    ["Date"] = s.Date.ToString("g"),
+                    ["TotalScore"] = s.TotalScore.ToString("N0"),
+                    ["Accuracy"] = s.Accuracy.ToString("P2"),
+                    ["Ruleset"] = s.Ruleset.ShortName,
+                    ["Beatmap"] = beatmap == null ? s.BeatmapHash : get<string>(beatmap, "Hash") ?? s.BeatmapHash,
+                });
+            }).ToList(),
         };
 
         private static RealmBrowseClassGroupDto readCollections(RealmInstance realm) => new RealmBrowseClassGroupDto
@@ -207,5 +249,17 @@ namespace osu.Game.EzRealmSync.OfficialSchema
 
         private static RealmBrowseColumnDto col(string key, string title, string typeHint) =>
             new RealmBrowseColumnDto { PropertyKey = key, Header = title, TypeHint = typeHint };
+
+        private static T? get<T>(IRealmObjectBase obj, string property)
+        {
+            try
+            {
+                return obj.DynamicApi.Get<T>(property);
+            }
+            catch
+            {
+                return default;
+            }
+        }
     }
 }

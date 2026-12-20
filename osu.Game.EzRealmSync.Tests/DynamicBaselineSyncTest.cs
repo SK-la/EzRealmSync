@@ -73,6 +73,74 @@ namespace osu.Game.EzRealmSync.Tests
         }
 
         [Test]
+        public void Schema_53_sync_preserves_beatmap_set_online_offset()
+        {
+            string worker = OfficialWorkerProcess.ResolveWorkerExecutablePathForTests();
+            if (!File.Exists(worker))
+                Assert.Ignore($"OfficialWrite Worker 未复制到测试输出：{worker}");
+
+            string root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "dyn-sync-schema53-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+
+            string sourcePath = Path.Combine(root, "source.realm");
+            string targetPath = Path.Combine(root, "target.realm");
+            Guid setId = Guid.NewGuid();
+            Guid beatmapId = Guid.NewGuid();
+
+            try
+            {
+                OfficialWorkerProcess.Run(new OfficialConvertJob
+                {
+                    TargetUpstreamSchema = 53,
+                    TargetRealmPath = sourcePath,
+                    Rulesets = [new OfficialRulesetDto { ShortName = "osu", OnlineID = 0, Name = "osu!" }],
+                    BeatmapSets =
+                    [
+                        new OfficialBeatmapSetDto
+                        {
+                            ID = setId,
+                            Hash = "schema-53-sync-set",
+                            DateAdded = DateTimeOffset.UtcNow,
+                            OnlineOffset = 17,
+                            Beatmaps =
+                            [
+                                new OfficialBeatmapDto
+                                {
+                                    ID = beatmapId,
+                                    RulesetShortName = "osu",
+                                    Hash = "schema-53-sync-beatmap",
+                                    MD5Hash = "schema-53-sync-md5",
+                                    Metadata = new OfficialBeatmapMetadataDto { Title = "Schema 53", Artist = "Artist" },
+                                },
+                            ],
+                        },
+                    ],
+                });
+                createEmptyOfficialRealmViaWorker(targetPath, 53);
+
+                var bundle = DynamicBaselineReader.ExportByIds(sourcePath, [setId]);
+                Assert.That(bundle.BeatmapSets.Single().OnlineOffset, Is.EqualTo(17));
+
+                var result = DynamicBaselineWriter.Apply(
+                    new ApplyRequest { ItemIds = [setId], CreateBackup = false },
+                    bundle,
+                    targetPath);
+
+                Assert.That(result.AppliedCount, Is.EqualTo(1));
+
+                using var verify = DynamicRealmSession.OpenDynamic(targetPath, readOnly: true);
+                var copied = DynamicRealmAccess.Find(verify.Realm, OfficialBaselineSchema.BeatmapSet, setId)
+                             ?? throw new InvalidOperationException("Synced schema 53 beatmap set is missing.");
+                Assert.That(DynamicRealmAccess.Get<int>(copied, "OnlineOffset"), Is.EqualTo(17));
+            }
+            finally
+            {
+                RealmNativeLifetime.Flush();
+                tryDelete(root);
+            }
+        }
+
+        [Test]
         public void Apply_refreshes_target_file_timestamp()
         {
             string worker = OfficialWorkerProcess.ResolveWorkerExecutablePathForTests();
@@ -158,11 +226,11 @@ namespace osu.Game.EzRealmSync.Tests
                 Assert.That(RealmDiskSchemaReader.TryReadSchemaVersion(targetPath), Is.EqualTo(51));
 
                 using var verify = DynamicRealmSession.OpenDynamic(targetPath, readOnly: true);
-                var copied = DynamicRealmAccess.Find(verify.Realm, OfficialBaselineSchema.Beatmap, beatmapId);
-                Assert.That(copied, Is.Not.Null);
+                var copied = DynamicRealmAccess.Find(verify.Realm, OfficialBaselineSchema.Beatmap, beatmapId)
+                             ?? throw new InvalidOperationException("目标库没有同步过去的难度。");
 
-                var parent = DynamicRealmAccess.Get<IRealmObjectBase>(copied, "BeatmapSet");
-                Assert.That(parent, Is.Not.Null);
+                var parent = DynamicRealmAccess.Get<IRealmObjectBase>(copied, "BeatmapSet")
+                             ?? throw new InvalidOperationException("同步过去的难度未关联谱面集。");
                 Assert.That(DynamicRealmAccess.Get<Guid>(parent, "ID"), Is.EqualTo(setId));
                 Assert.That(
                     DynamicRealmAccess.EnumerateObjects(parent, "Beatmaps").Select(b => DynamicRealmAccess.Get<Guid>(b, "ID")),
@@ -247,8 +315,8 @@ namespace osu.Game.EzRealmSync.Tests
                 Assert.That(RealmDiskSchemaReader.TryReadSchemaVersion(targetPath), Is.EqualTo(51));
 
                 using var verify = DynamicRealmSession.OpenDynamic(targetPath, readOnly: true);
-                var copied = DynamicRealmAccess.Find(verify.Realm, OfficialBaselineSchema.Score, scoreId);
-                Assert.That(copied, Is.Not.Null, "目标库没有同步过去的成绩。");
+                var copied = DynamicRealmAccess.Find(verify.Realm, OfficialBaselineSchema.Score, scoreId)
+                             ?? throw new InvalidOperationException("目标库没有同步过去的成绩。");
                 Assert.That(DynamicRealmAccess.Get<long>(copied, "TotalScore"), Is.EqualTo(1234567));
                 Assert.That(DynamicRealmAccess.GetString(copied, "Mods"), Is.EqualTo("[{\"acronym\":\"HD\"}]"));
                 Assert.That(DynamicRealmAccess.GetString(copied, "Statistics"), Is.EqualTo("{\"Great\":100}"));

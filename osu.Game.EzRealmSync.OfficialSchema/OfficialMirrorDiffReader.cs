@@ -1,5 +1,6 @@
 using osu.Game.EzRealmSync.Contracts;
 using osu.Game.EzRealmSync.OfficialSchema.V51;
+using Realms;
 using RealmInstance = Realms.Realm;
 
 namespace osu.Game.EzRealmSync.OfficialSchema
@@ -33,43 +34,54 @@ namespace osu.Game.EzRealmSync.OfficialSchema
 
         private static IEnumerable<RealmDiffEntityDto> enumerate(RealmInstance realm)
         {
-            foreach (var set in realm.All<BeatmapSetInfo>().AsEnumerable().Where(s => !s.DeletePending))
+            foreach (var set in realm.DynamicApi.All("BeatmapSet").AsEnumerable().Where(s => !get<bool>(s, "DeletePending")))
             {
-                var metadata = set.Beatmaps.FirstOrDefault()?.Metadata;
+                var firstBeatmap = set.DynamicApi.GetList<IRealmObjectBase>("Beatmaps").FirstOrDefault();
+                IRealmObjectBase? metadata = firstBeatmap == null ? null : get<IRealmObjectBase>(firstBeatmap, "Metadata");
                 yield return new RealmDiffEntityDto
                 {
-                    Id = set.ID,
+                    Id = get<Guid>(set, "ID"),
                     EntityKind = "BeatmapSet",
-                    Hash = set.Hash,
-                    Title = metadata?.Title ?? string.Empty,
-                    Artist = metadata?.Artist ?? string.Empty,
-                    OnlineId = set.OnlineID,
+                    Hash = get<string>(set, "Hash") ?? string.Empty,
+                    Title = metadata == null ? string.Empty : get<string>(metadata, "Title") ?? string.Empty,
+                    Artist = metadata == null ? string.Empty : get<string>(metadata, "Artist") ?? string.Empty,
+                    OnlineId = get<int>(set, "OnlineID"),
                 };
             }
 
-            foreach (var beatmap in realm.All<BeatmapInfo>().AsEnumerable().Where(b => !b.Hidden && b.BeatmapSet != null && !b.BeatmapSet.DeletePending))
+            foreach (var beatmap in realm.DynamicApi.All("Beatmap").AsEnumerable())
             {
+                IRealmObjectBase? set = get<IRealmObjectBase>(beatmap, "BeatmapSet");
+                if (get<bool>(beatmap, "Hidden") || set == null || get<bool>(set, "DeletePending"))
+                    continue;
+
+                IRealmObjectBase? metadata = get<IRealmObjectBase>(beatmap, "Metadata");
+                IRealmObjectBase? ruleset = get<IRealmObjectBase>(beatmap, "Ruleset");
+
                 yield return new RealmDiffEntityDto
                 {
-                    Id = beatmap.ID,
+                    Id = get<Guid>(beatmap, "ID"),
                     EntityKind = "Beatmap",
-                    Hash = beatmap.Hash,
-                    Title = beatmap.Metadata.Title,
-                    Artist = beatmap.Metadata.Artist,
-                    Ruleset = beatmap.Ruleset.ShortName,
-                    DifficultyName = beatmap.DifficultyName,
+                    Hash = get<string>(beatmap, "Hash") ?? string.Empty,
+                    Title = metadata == null ? string.Empty : get<string>(metadata, "Title") ?? string.Empty,
+                    Artist = metadata == null ? string.Empty : get<string>(metadata, "Artist") ?? string.Empty,
+                    Ruleset = ruleset == null ? string.Empty : get<string>(ruleset, "ShortName") ?? string.Empty,
+                    DifficultyName = get<string>(beatmap, "DifficultyName"),
                 };
             }
 
             foreach (var score in realm.All<ScoreInfo>().AsEnumerable().Where(s => !s.DeletePending))
             {
+                IRealmObjectBase? beatmap = get<IRealmObjectBase>(score, "BeatmapInfo");
+                IRealmObjectBase? metadata = beatmap == null ? null : get<IRealmObjectBase>(beatmap, "Metadata");
+
                 yield return new RealmDiffEntityDto
                 {
                     Id = score.ID,
                     EntityKind = "Score",
                     Hash = score.Hash,
-                    Title = score.BeatmapInfo?.Metadata.Title ?? score.BeatmapHash,
-                    Artist = score.BeatmapInfo?.Metadata.Artist ?? string.Empty,
+                    Title = metadata == null ? score.BeatmapHash : get<string>(metadata, "Title") ?? score.BeatmapHash,
+                    Artist = metadata == null ? string.Empty : get<string>(metadata, "Artist") ?? string.Empty,
                     Ruleset = score.Ruleset.ShortName,
                     Date = score.Date,
                 };
@@ -103,6 +115,18 @@ namespace osu.Game.EzRealmSync.OfficialSchema
                 return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             return kinds.Where(k => !string.IsNullOrWhiteSpace(k)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static T? get<T>(IRealmObjectBase obj, string property)
+        {
+            try
+            {
+                return obj.DynamicApi.Get<T>(property);
+            }
+            catch
+            {
+                return default;
+            }
         }
     }
 }

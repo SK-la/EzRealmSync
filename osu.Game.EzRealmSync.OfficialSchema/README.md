@@ -7,6 +7,7 @@
 |-------------------|----------|
 | 51 | `V51/*`（含 `Score.Pauses`） |
 | ≥52 | `V51/*` + `V52.RealmOnlineAsset` |
+| ≥53 | `V51/*` + `V52.RealmOnlineAsset`，并将 `BeatmapSet` / `Beatmap` 替换为 `V53` 模型（`BeatmapSet.OnlineOffset`） |
 
 合并 ppy 上游时：diff 官方模型，同步镜像类；Ez 独有字段**不得**加入镜像。
 

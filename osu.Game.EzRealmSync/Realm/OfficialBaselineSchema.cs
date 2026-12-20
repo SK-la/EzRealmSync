@@ -1,7 +1,7 @@
 namespace osu.Game.EzRealmSync.Realm
 {
     /// <summary>
-    /// 同步只认官方基线表/列名（与 OfficialSchema V51 对齐）。
+    /// 同步只认官方基线表/列名（覆盖 OfficialSchema V51–V53）。
     /// 运行时不得加载 osu.Game.dll；目标多出来的 Ez 列不写入。
     /// </summary>
     public static class OfficialBaselineSchema
@@ -82,7 +82,7 @@ namespace osu.Game.EzRealmSync.Realm
         public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> KnownProperties =
             new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
             {
-                [BeatmapSet] = names("ID", "OnlineID", "DateAdded", "DateSubmitted", "DateRanked", "Beatmaps", "Files", "Status", "DeletePending", "Hash", "Protected"),
+                [BeatmapSet] = names("ID", "OnlineID", "DateAdded", "DateSubmitted", "DateRanked", "Beatmaps", "Files", "Status", "DeletePending", "Hash", "Protected", "OnlineOffset"),
                 [Beatmap] = names(
                     "ID", "DifficultyName", "Ruleset", "Difficulty", "Metadata", "UserSettings", "BeatmapSet",
                     "Status", "OnlineID", "Length", "BPM", "Hash", "StarRating", "MD5Hash", "OnlineMD5Hash",

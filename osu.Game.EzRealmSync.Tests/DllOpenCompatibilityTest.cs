@@ -19,7 +19,7 @@ namespace osu.Game.EzRealmSync.Tests
     [TestFixture]
     public class DllOpenCompatibilityTest
     {
-        private const int official_schema = 51;
+        private const int official_schema = 53;
         private const int ez_sample_schema = 51_007;
 
         private static readonly Guid source_set_id = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -150,12 +150,12 @@ namespace osu.Game.EzRealmSync.Tests
         {
             using var session = DynamicRealmSession.OpenDynamic(targetPath, readOnly: true);
 
-            var set = DynamicRealmAccess.Find(session.Realm, OfficialBaselineSchema.BeatmapSet, source_set_id);
-            Assert.That(set, Is.Not.Null, "目标库没有同步过去的谱面集。");
+            var set = DynamicRealmAccess.Find(session.Realm, OfficialBaselineSchema.BeatmapSet, source_set_id)
+                      ?? throw new InvalidOperationException("目标库没有同步过去的谱面集。");
             Assert.That(DynamicRealmAccess.GetString(set, "Hash"), Is.EqualTo("set-hash"));
 
-            var beatmap = DynamicRealmAccess.Find(session.Realm, OfficialBaselineSchema.Beatmap, source_beatmap_id);
-            Assert.That(beatmap, Is.Not.Null, "目标库没有同步过去的难度。");
+            var beatmap = DynamicRealmAccess.Find(session.Realm, OfficialBaselineSchema.Beatmap, source_beatmap_id)
+                          ?? throw new InvalidOperationException("目标库没有同步过去的难度。");
 
             Assert.That(DynamicRealmAccess.EnumerateObjects(set, "Files").Any(), Is.True, "谱面集没有 File 用法。");
             Assert.That(DynamicRealmAccess.Find(session.Realm, OfficialBaselineSchema.File, "set-file-hash"), Is.Not.Null, "目标库没有 File 索引行。");

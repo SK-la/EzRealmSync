@@ -32,7 +32,7 @@ namespace osu.Game.EzRealmSync.Tests.TestInfrastructure
 #else
             const string configuration = "Release";
 #endif
-            const string target_framework = "net10.0";
+            string targetFramework = $"net{Environment.Version.Major}.{Environment.Version.Minor}";
 
             // 输出目录的层级随配置/框架变，写死 "../.." 迟早错位；从输出目录往上找仓库根再拼。
             string? repositoryRoot = findRepositoryRoot(AppContext.BaseDirectory);
@@ -45,8 +45,8 @@ namespace osu.Game.EzRealmSync.Tests.TestInfrastructure
 
             if (repositoryRoot != null)
             {
-                candidates.Add(Path.Combine(repositoryRoot, "osu.Game.EzRealmSync.DllVerifier", "bin", configuration, target_framework, "EzRealmSync.DllVerifier.dll"));
-                candidates.Add(Path.Combine(repositoryRoot, "osu.Game.EzRealmSync.DllVerifier", "bin", configuration, target_framework, "EzRealmSync.DllVerifier.exe"));
+                candidates.Add(Path.Combine(repositoryRoot, "osu.Game.EzRealmSync.DllVerifier", "bin", configuration, targetFramework, "EzRealmSync.DllVerifier.dll"));
+                candidates.Add(Path.Combine(repositoryRoot, "osu.Game.EzRealmSync.DllVerifier", "bin", configuration, targetFramework, "EzRealmSync.DllVerifier.exe"));
             }
 
             foreach (string candidate in candidates)

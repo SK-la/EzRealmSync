@@ -68,6 +68,9 @@ namespace osu.Game.EzRealmSync.Contracts
 
         public bool Protected { get; set; }
 
+        /// <summary>Upstream 53 offset metadata. Older source and target schemas read or write this as zero.</summary>
+        public int OnlineOffset { get; set; }
+
         /// <summary>
         /// 源库里这个谱面集的内容在 Ez 的外部目录（<c>BeatmapSetHostingKind.External</c>），不在 <c>files/</c>。
         /// 写入官方目标时会被过滤；官方 schema 没有对应列，只用于判定。

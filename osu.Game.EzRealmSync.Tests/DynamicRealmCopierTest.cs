@@ -233,6 +233,14 @@ namespace osu.Game.EzRealmSync.Tests
                 Assert.Ignore($"DllVerifier 未构建：{OfficialDllVerifierProcess.ResolveVerifierPathForTests()}");
 
             RealmSampleInfo official = requireOfficialSample();
+            int sourceSchema = RealmDiskSchemaReader.TryReadSchemaVersion(official.RealmFilePath)
+                               ?? throw new InvalidOperationException("官方样本缺少可读 schema 版本。");
+            int verifierSchema = OfficialDllVerifierProcess.DumpOfficialSchema().DeclaredSchemaVersion
+                                 ?? throw new InvalidOperationException("官方验证器未声明 schema 版本。");
+
+            if (sourceSchema != verifierSchema)
+                Assert.Ignore($"官方样本 schema {sourceSchema} 不能由当前 ppy.osu.Game schema {verifierSchema} 以只读 pinned 模式验证。");
+
             string root = newRoot("official-dll");
 
             try

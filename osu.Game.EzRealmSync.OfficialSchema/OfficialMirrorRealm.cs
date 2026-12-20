@@ -30,9 +30,16 @@ namespace osu.Game.EzRealmSync.OfficialSchema
             .Append(typeof(RealmOnlineAsset))
             .ToArray();
 
+        private static readonly Type[] v53_object_types = v51_object_types
+            .Select(type => type == typeof(V51.BeatmapSetInfo) ? typeof(V53.BeatmapSetInfo) : type)
+            .Select(type => type == typeof(V51.BeatmapInfo) ? typeof(V53.BeatmapInfo) : type)
+            .Append(typeof(RealmOnlineAsset))
+            .ToArray();
+
         public static Type[] ResolveObjectTypes(int targetUpstreamSchema) =>
             targetUpstreamSchema switch
             {
+                >= 53 => v53_object_types,
                 >= 52 => v52_object_types,
                 _ => v51_object_types,
             };
